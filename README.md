@@ -11,13 +11,24 @@ Also on the site: every shop's restock timers, the current and coming weather (w
 weather art), what's in each shop right now, when each item was last seen, and a crop price calculator
 (size and mutations).
 
+## Tampermonkey script
+
+The same panel, right beside the game in your own Magic Garden tab.
+
+1. Install [Tampermonkey](https://www.tampermonkey.net). In Chrome or Edge, also turn on **Allow User Scripts** in
+   Tampermonkey's details on the extensions page.
+2. **[Install the script](https://raidar23.github.io/shop-alarm/magic-garden-shop-alarm.user.js)**, then refresh the game.
+
+It reads what your game already receives. It has a Buy button, which buys one item per press through the game's own
+command, only when you press it. Keep the game's tab visible: the game disconnects in background tabs, so alarms pause.
+
 ## What it does and doesn't do
 
 In the spirit of the Magic Garden modding policy (fair, transparent, safe):
 
 - **Read-only.** It only reads what the game's server already sends to every player: what's in each shop
-  and the weather. It never plays, harvests, sells or buys for anyone. There's no game on the website and
-  no buy button.
+  and the weather. It never plays, harvests, sells or buys by itself. There's no game on the website and
+  no buy button there.
 - **One watcher for everyone.** A single guest connection (no account) watches the shop on the server
   that feeds the website, instead of every visitor needing the game open.
 - **Your choices stay with you.** Your alarm list, levels and sound settings are saved in your own
@@ -33,6 +44,7 @@ In the spirit of the Magic Garden modding policy (fair, transparent, safe):
 | `panel.html` | The whole interface. The same file is the desktop app's panel, the browser extension's side panel and the website. |
 | `web-src/mg-web.js` | The website's link to the server; alarms are checked in your browser. |
 | `extension-src/` | A Chrome/Edge extension version that reads your own open game tab instead. |
+| `userscript-src/` | What's different in the Tampermonkey version (built by `build-userscript.js` from the same files). |
 | `server-pack-src/` | Scripts that run the server on a spare PC with a free Cloudflare tunnel, and keep `docs/backend.json` pointing at it. |
 | `docs/` | The website, as published on GitHub Pages (built by `build-extension.js`). |
 
