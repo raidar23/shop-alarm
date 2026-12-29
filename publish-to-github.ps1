@@ -5,6 +5,8 @@
 # Both files stay on this PC and are never uploaded. docs/backend.json (where the server is) is left alone
 # if it's already there: the spare PC keeps it up to date.
 # Run:  powershell -ExecutionPolicy Bypass -File publish-to-github.ps1
+#       add  -Only 'userscript|README'  to upload just the files whose path matches
+param([string]$Only = '')
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -17,12 +19,14 @@ if (-not $token) { throw 'Not signed in to GitHub: run  tools\gh.exe auth login 
 $h = @{ Authorization = "Bearer $token"; 'User-Agent' = 'shop-alarm-publisher'; Accept = 'application/vnd.github+json' }
 $base = "https://api.github.com/repos/$repo/contents"
 
-Push-Location $here; node build-extension.js | Out-Null; Pop-Location
+Push-Location $here; node build-userscript.js | Out-Null; Pop-Location # (builds the extension and website too)
+if ($LASTEXITCODE) { throw 'The build failed, so nothing was uploaded' }
 
 # what goes up: repository path -> local file
 $files = [ordered]@{}
-foreach ($f in 'README.md', 'main.js', 'preload.js', 'panel.html', 'icon-extractor.js', 'build-extension.js', 'make-server-pack.ps1', 'publish-to-github.ps1', 'package.json', 'icon.png', 'icon.ico', 'Start Shop Alarm.bat') { if (Test-Path (Join-Path $here $f)) { $files[$f] = Join-Path $here $f } }
-foreach ($dir in 'extension-src', 'web-src', 'server-pack-src') {
+foreach ($f in 'README.md', 'main.js', 'preload.js', 'panel.html', 'icon-extractor.js', 'build-extension.js', 'build-userscript.js', 'make-server-pack.ps1', 'publish-to-github.ps1', 'package.json', 'icon.png', 'icon.ico', 'Start Shop Alarm.bat') { if (Test-Path (Join-Path $here $f)) { $files[$f] = Join-Path $here $f } }
+$files['docs/magic-garden-shop-alarm.user.js'] = Join-Path $here 'userscript\magic-garden-shop-alarm.user.js' # the Tampermonkey script's install link
+foreach ($dir in 'extension-src', 'web-src', 'userscript-src', 'server-pack-src') {
   Get-ChildItem (Join-Path $here $dir) -Recurse -File | Where-Object { $_.Name -notin 'cloudflared.exe', 'github-token.txt' } | ForEach-Object {
     $files[($_.FullName.Substring($here.Length + 1) -replace '\\', '/')] = $_.FullName }
 }
@@ -55,7 +59,7 @@ function Put($path, [byte[]]$bytes, $message) {
 }
 
 $count = @{ added = 0; updated = 0; same = 0 }
-foreach ($p in $files.Keys) {
+foreach ($p in @($files.Keys | Where-Object { $_ -match $Only })) {
   $bytes = if ($files[$p]) { [IO.File]::ReadAllBytes($files[$p]) } else { [byte[]]@() }
   $r = Put $p $bytes "Update $p"; $count[$r]++
   "{0,-8} {1}" -f $r, $p
