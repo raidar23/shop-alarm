@@ -40,9 +40,11 @@
     const urls = [...new Set(performance.getEntriesByType('resource').map(e => e.name).filter(n => /\/assets\/[\w-]+\.js(\?|$)/.test(n)))];
     for (const u of urls) {
       let text; try { text = await fetch(u).then(r => r.text()); } catch { continue; }
-      if (!text.includes('admission') || !text.includes('didSend')) continue;
+      if (!text.includes('QuinoaCommand') && !text.includes('didSend')) continue;
       let mod; try { mod = await import(u); } catch { continue; }
-      const f = Object.values(mod).find(f => typeof f === 'function' && /admission/.test(String(f)) && /didSend/.test(String(f)) && /requestId/.test(String(f)));
+      // the sender wraps a command in a "QuinoaCommand" message with a request id (before late 2026: "admission" and "didSend")
+      const f = Object.values(mod).find(f => typeof f === 'function' && /requestId/.test(String(f)) &&
+        ((/QuinoaCommand/.test(String(f)) && /resolution/.test(String(f))) || (/admission/.test(String(f)) && /didSend/.test(String(f)))));
       if (f) return (window.__mgaSendCommand = f);
     }
     return null;
@@ -50,10 +52,11 @@
   async function buy(shop, item) {
     const send = await findSender();
     if (!send) return { ok: false, reason: 'nosender' };
-    const r = send({ type: 'PurchaseShopItem', shop, viewMode: 'grid', item });
-    if (!r || r.admission !== 'admitted' || !r.didSend) return { ok: false, reason: 'notsent' };
+    const r = send({ type: 'PurchaseShopItem', shop, viewMode: 'grid', item }, { feedback: 'purchase' });
+    if (!r?.resolution || r.didSend === false || (r.admission && r.admission !== 'admitted')) return { ok: false, reason: 'notsent' };
     const res = await Promise.race([r.resolution, new Promise(ok => setTimeout(() => ok({ outcome: 'timeout' }), 10000))]);
-    return { ok: res?.outcome === 'accepted', reason: res?.outcome || 'unknown' };
+    const outcome = !res?.outcome || res.outcome === 'unknown' ? 'timeout' : res.outcome; // "unknown": the game got no answer
+    return { ok: outcome === 'accepted', reason: outcome };
   }
 
   // ---- requests from the content script ----
